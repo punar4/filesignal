@@ -1,115 +1,331 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>FileSignal Ready: GST &amp; TDS check</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%23ffd84a%22/%3E%3Cpath d=%22M9 17l5 5 9-12%22 stroke=%22%23101418%22 stroke-width=%223.5%22 fill=%22none%22/%3E%3C/svg%3E">
-<link rel="stylesheet" href="/app.css?v=2">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Pre-filing check for GST and TDS: matches the purchase register against GSTR-2B and checks TDS before you file.">
+  <title>FileSignal Ready · Pre-filing GST and TDS check</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%228%22 fill=%22%23f59e0b%22/%3E%3Cpath d=%22M9 17l5 5 9-12%22 stroke=%22%230f172a%22 stroke-width=%223.5%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22 fill=%22none%22/%3E%3C/svg%3E">
+  <link rel="preload" href="/fonts/plus-jakarta-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/plus-jakarta-sans-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/app.css?v=5">
 </head>
 <body>
-<header class="band hero"><div class="wrap">
-  <div class="brand"><b>FileSignal Ready</b><span>Know what's ready. Know when to file.</span></div>
-  <h2 class="lead">Check a client's GST and TDS before you file: upload two files, get a fix list and an Excel workpaper.</h2>
+<a class="skip" href="#s-fix">Skip to results</a>
 
-  <div class="steps">
-    <label class="drop" id="dBooks" for="fBooks">
-      <span class="num">1</span>
-      <span class="dt">Purchase register</span>
-      <span class="dd">Tally or Zoho export · .xlsx or .csv</span>
-      <span class="cta">Drag a file here or <u>choose a file</u></span>
-      <span class="picked" id="pBooks">Sample loaded</span>
-      <input type="file" id="fBooks" accept=".csv,.xlsx">
-    </label>
-    <label class="drop" id="d2b" for="f2b">
-      <span class="num">2</span>
-      <span class="dt">GSTR-2B</span>
-      <span class="dd">From the GST portal · .xlsx, .csv or .json</span>
-      <span class="cta">Drag a file here or <u>choose a file</u></span>
-      <span class="picked" id="p2b">Sample loaded</span>
-      <input type="file" id="f2b" accept=".csv,.xlsx,.json">
-    </label>
-  </div>
-  <p class="hint">Columns like GSTIN, Invoice No., Invoice Date, Taxable Value, IGST, CGST and SGST are recognised automatically. Try the samples: <a href="/samples/purchase-register.xlsx">purchase register (Tally-style)</a> · <a href="/samples/gstr2b.xlsx">GSTR-2B (portal-style)</a></p>
+<header class="app-header">
+  <div class="wrap header-inner">
+    <div class="brand-group">
+      <div class="brand-mark" aria-hidden="true">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+      </div>
+      <div class="brand-text">
+        <div class="brand-title">FileSignal <span class="accent">Ready</span></div>
+        <div class="brand-sub">Pre-filing GST and TDS check</div>
+      </div>
+    </div>
 
-  <div class="settings">
-    <span class="num sm">3</span>
-    <label class="f">Return period<input type="month" id="period" value="2026-10"></label>
-    <label class="f">Check as on<input type="date" id="asof" value="2026-11-20"></label>
-    <label class="f">Company<input type="text" id="company" value="Sunrise Foods Pvt Ltd"></label>
-    <label class="chk"><input type="checkbox" id="q194" checked>Last year's turnover above ₹10 crore (194Q)</label>
-  </div>
-  <div class="actions">
-    <button id="report" class="primary big">Download Excel report</button>
-    <button id="sample">Reload sample</button>
-    <label class="f hide" id="keyWrap">Access key<input type="password" id="key" autocomplete="off"></label>
-  </div>
-  <div class="src" id="src"></div><div class="err" id="err"></div>
-</div></header>
-
-<section class="band"><div class="wrap top">
-  <div>
-    <h1 id="finding">Checking…</h1>
-    <div class="figs">
-      <div class="fig1"><div class="v" id="kRisk">₹0</div><div class="k" id="kRiskL">input tax credit on hold</div></div>
-      <div class="fg"><div class="v" id="kClaim">₹0</div><div class="k">ITC you can claim in GSTR-3B</div></div>
-      <div class="fg"><div class="v" id="kTds">₹0</div><div class="k" id="kTdsL">TDS to deduct and deposit</div></div>
-      <div class="fg" style="grid-column:1/-1"><div class="v" id="kNext" style="font-size:20px;white-space:normal">—</div><div class="k" id="kNextL">next deadline</div></div>
+    <div class="header-actions">
+      <a href="https://filesignal-watch.onrender.com" target="_blank" rel="noopener" class="btn-ghost companion-link">
+        <span class="live-pulse" aria-hidden="true"></span>
+        <span>FileSignal Watch</span>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+      </a>
+      <button id="sample" class="btn btn-secondary" type="button">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 21v-5h5"/></svg>
+        <span>Load sample</span>
+      </button>
+      <button id="report" class="btn btn-primary" type="button">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        <span>Excel report</span>
+      </button>
     </div>
   </div>
-  <div class="chart">
-    <h2 id="chartT">Where this month's ITC stands</h2>
-    <p>Tax on purchase invoices in your books, split by what GSTR-2B says about each one.</p>
-    <div id="bars"></div>
+</header>
+
+<div class="workspace-hero">
+  <div class="wrap">
+
+    <section class="card ingestion-card" aria-labelledby="inputsH">
+      <div class="card-header">
+        <div class="card-heading">
+          <h2 id="inputsH">Your files</h2>
+          <p>Upload the purchase register from your books and GSTR-2B from the GST portal. The check runs as soon as both are in.</p>
+        </div>
+        <div class="badge badge-neutral" title="Every result comes from a written rule. Files are read in memory and discarded.">Rules-based · Nothing stored</div>
+      </div>
+
+      <div class="steps-grid">
+        <label class="drop-card" id="dBooks" for="fBooks">
+          <div class="drop-icon" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+          </div>
+          <div class="drop-info">
+            <div class="drop-label-row">
+              <span class="step-tag">Step 1</span>
+              <span class="dt">Purchase register</span>
+            </div>
+            <span class="dd">From Tally, Zoho Books or any Excel/CSV export (.xlsx or .csv)</span>
+            <div class="drop-cta">
+              <span class="cta-text">Drop the file here or <span class="link-text">browse</span></span>
+              <span class="picked" id="pBooks">No file yet</span>
+            </div>
+          </div>
+          <input type="file" id="fBooks" accept=".csv,.xlsx">
+        </label>
+
+        <label class="drop-card" id="d2b" for="f2b">
+          <div class="drop-icon drop-icon-portal" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+          </div>
+          <div class="drop-info">
+            <div class="drop-label-row">
+              <span class="step-tag">Step 2</span>
+              <span class="dt">GSTR-2B</span>
+            </div>
+            <span class="dd">Downloaded from the GST portal for the same month (.xlsx, .csv or .json)</span>
+            <div class="drop-cta">
+              <span class="cta-text">Drop the file here or <span class="link-text">browse</span></span>
+              <span class="picked" id="p2b">No file yet</span>
+            </div>
+          </div>
+          <input type="file" id="f2b" accept=".csv,.xlsx,.json">
+        </label>
+      </div>
+
+      <div class="settings-bar">
+        <div class="settings-grid">
+          <div class="form-group">
+            <label class="field-label" for="company">Company</label>
+            <input type="text" id="company" value="Sunrise Foods Pvt Ltd" placeholder="Used in supplier emails" maxlength="80" autocomplete="organization">
+          </div>
+          <div class="form-group">
+            <label class="field-label" for="period">Return period</label>
+            <input type="month" id="period" value="2026-10">
+          </div>
+          <div class="form-group">
+            <label class="field-label" for="asof">Check as on</label>
+            <input type="date" id="asof" value="2026-11-20">
+          </div>
+          <div class="form-group toggle-group">
+            <label class="toggle-pill" for="q194">
+              <input type="checkbox" id="q194" checked>
+              <span class="toggle-track" aria-hidden="true"></span>
+              <span class="toggle-label">Last year's turnover above ₹10 crore (194Q applies)</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="private-key hide" id="keyWrap">
+          <label class="field-label" for="key">Access key</label>
+          <input type="password" id="key" placeholder="Ask the owner of this deployment" autocomplete="off">
+        </div>
+      </div>
+
+      <div class="ingestion-footer">
+        <div class="src" id="src" aria-live="polite">Load the sample or add your two files.</div>
+        <div class="err" id="err" role="alert"></div>
+        <ul class="warn-list" id="warn"></ul>
+      </div>
+    </section>
+
+    <section class="audit-summary-section" aria-labelledby="finding">
+      <div class="finding-header">
+        <div class="finding-badge">This month's result</div>
+        <h1 id="finding" class="finding-title">Checking…</h1>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-card kpi-risk">
+          <div class="kpi-header">
+            <span class="kpi-label">ITC on hold</span>
+            <span class="kpi-tag tag-risk">Action needed</span>
+          </div>
+          <div class="kpi-value" id="kRisk">₹0</div>
+          <div class="kpi-sub" id="kRiskL">Not in GSTR-2B, so it can't go in GSTR-3B yet</div>
+        </div>
+
+        <div class="kpi-card kpi-success">
+          <div class="kpi-header">
+            <span class="kpi-label">ITC you can claim</span>
+            <span class="kpi-tag tag-success">Matched</span>
+          </div>
+          <div class="kpi-value" id="kClaim">₹0</div>
+          <div class="kpi-sub">Matched to GSTR-2B, for Table 4(A)(5) of GSTR-3B</div>
+        </div>
+
+        <div class="kpi-card kpi-warning">
+          <div class="kpi-header">
+            <span class="kpi-label">TDS to fix</span>
+            <span class="kpi-tag tag-warn">Short + interest</span>
+          </div>
+          <div class="kpi-value" id="kTds">₹0</div>
+          <div class="kpi-sub" id="kTdsL">Missed or short TDS, with 1% a month interest</div>
+        </div>
+
+        <div class="kpi-card kpi-deadline">
+          <div class="kpi-header">
+            <span class="kpi-label">Next deadline</span>
+            <span class="kpi-tag tag-neutral">Due date</span>
+          </div>
+          <div class="kpi-value kpi-deadline-text" id="kNext">—</div>
+          <div class="kpi-sub" id="kNextL">&nbsp;</div>
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-header">
+          <div>
+            <h2 id="chartT">Where this month's ITC stands</h2>
+            <p>Tax on purchase invoices in your books, grouped by what GSTR-2B shows</p>
+          </div>
+          <div class="chart-legend" aria-hidden="true">
+            <span class="legend-dot dot-ok"></span><span>Matched</span>
+            <span class="legend-dot dot-warn"></span><span>Value differs</span>
+            <span class="legend-dot dot-risk"></span><span>Not in 2B / blocked</span>
+          </div>
+        </div>
+        <div id="bars" class="bars-container"></div>
+      </div>
+    </section>
+
   </div>
-</div></section>
+</div>
 
-<nav class="tabs scroll" id="tabs" aria-label="Schedules">
-  <a href="#fix">Fix list<span class="cnt" id="cFix"></span></a>
-  <a href="#gst">GST vs 2B<span class="cnt" id="cGst"></span></a>
-  <a href="#tds">TDS check<span class="cnt" id="cTds"></span></a>
-  <a href="#emails">Vendor emails<span class="cnt" id="cMail"></span></a>
-  <a href="#dates">Deadlines</a>
-  <a href="#how">How it decides</a>
-</nav>
+<div class="tabs-nav-sticky">
+  <div class="wrap">
+    <nav class="tabs-nav" id="tabs" aria-label="Results">
+      <a href="#fix" class="tab-item">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        <span>Fix list</span><span class="cnt" id="cFix">0</span>
+      </a>
+      <a href="#gst" class="tab-item">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        <span>GST vs 2B</span><span class="cnt" id="cGst">0</span>
+      </a>
+      <a href="#tds" class="tab-item">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+        <span>TDS check</span><span class="cnt" id="cTds">0</span>
+      </a>
+      <a href="#emails" class="tab-item">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+        <span>Supplier emails</span><span class="cnt" id="cMail">0</span>
+      </a>
+      <a href="#dates" class="tab-item">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        <span>Deadlines</span>
+      </a>
+      <a href="#how" class="tab-item">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        <span>How it decides</span>
+      </a>
+    </nav>
+  </div>
+</div>
 
-<main class="band"><div class="wrap">
-  <section class="sec" id="s-fix">
-    <div class="secbar"><p>Everything that needs a person, largest amount first. Each line says what to do and by when.</p><div class="filters"><button data-copy="fix">Copy list</button></div></div>
-    <div id="fixList"></div>
-  </section>
-  <section class="sec" id="s-gst">
-    <div class="secbar"><div class="filters" id="gstF"></div><div class="filters"><button data-copy="gst">Copy CSV</button></div></div>
-    <div class="scroll"><table class="stack"><thead><tr><th>Status</th><th>Vendor</th><th>Invoice (books / 2B)</th><th>Date</th><th class="r">Tax in books</th><th class="r">Tax in 2B</th><th class="r">On hold</th><th>Why</th></tr></thead><tbody id="gstT"></tbody></table></div>
-  </section>
-  <section class="sec" id="s-tds">
-    <div class="secbar"><div class="filters" id="tdsF"></div><div class="filters"><button data-copy="tds">Copy CSV</button></div></div>
-    <div class="scroll"><table class="stack"><thead><tr><th>Status</th><th>Vendor</th><th>Date</th><th>Section (old → 2025 Act)</th><th class="r">Amount</th><th class="r">Rate</th><th class="r">Should deduct</th><th class="r">Deducted</th><th class="r">Short + interest</th><th>Why</th></tr></thead><tbody id="tdsT"></tbody></table></div>
-  </section>
-  <section class="sec" id="s-emails">
-    <div class="secbar"><p>One email per supplier whose invoices don't match GSTR-2B. Suppliers fix it in GSTR-1/IFF or GSTR-1A, and it shows up in your next 2B.</p></div>
-    <div id="mails"></div>
-  </section>
-  <section class="sec" id="s-dates">
-    <div class="secbar"><p id="datesP">Monthly filer dates for the selected period.</p></div>
-    <div id="cal"></div>
-  </section>
-  <section class="sec" id="s-how">
-    <div class="how">
-      <div><h3>Rules decide, every time</h3><p>No AI guesses a number here. Each result comes from a written rule, and the reason is printed next to it, so a CA can check any line in seconds. Same input, same output.</p></div>
-      <div><h3>Matching GSTR-2B</h3><p>Pass 1 matches GSTIN + invoice number exactly. Pass 2 forgives formatting ("CP/0412/26-27" = "CP-412") when the amount agrees. Pass 3 finds the same invoice under a slightly different GSTIN (a typo in your vendor master). Leftovers are "not in 2B" or "not in books". Duplicates in books are caught first.</p></div>
-      <div><h3>Why 2B is the limit</h3><p>Since April 2026, GSTR-3B cannot claim more ITC than GSTR-2B shows. So anything not matched is shown as on hold, and the supplier gets an email.</p></div>
-      <div><h3>TDS under the Income-tax Act, 2025</h3><p>Non-salary TDS now sits in section 393(1). Books still say 194C or 194J, so both are shown. Thresholds for tax year 2026-27: contracts ₹30,000 per bill or ₹1 lakh a year (1% individual/HUF, 2% others, manpower included); professional fees 10% and technical fees 2% above ₹50,000; commission 2% above ₹20,000; rent 10% (building) or 2% (machinery) above ₹50,000 a month; goods 0.1% above ₹50 lakh per seller if your turnover crossed ₹10 crore. No valid PAN: 20%.</p></div>
-      <div><h3>Section from the ledger</h3><p>When a line has no TDS section, it is read from the ledger name ("Legal fees" → professional). If the booked section disagrees with the ledger ("Consultancy" booked as 194C), both are computed and the higher one is shown, flagged for review.</p></div>
-      <div><h3>Interest and disallowance</h3><p>Interest for not deducting is 1% a month or part, from the date TDS became due; for a yearly threshold, that is the date the year's total crossed it. If tax is not deducted at all, 30% of the expense can be disallowed when computing income, so that figure is shown as a risk.</p></div>
-      <div><h3>Your data is not kept</h3><p>Files are read in memory to produce this check and the Excel report, then discarded. Nothing is written to disk or a database, and file contents are never logged.</p></div>
-      <div><h3>What to check yourself</h3><p>Payment codes for Form 140 are not filled in: published mappings disagree, so pick them from the return utility. QRMP (quarterly) filers have different GST dates. This is a working aid, not tax advice.</p></div>
-    </div>
-  </section>
-</div></main>
-<footer class="band"><div class="wrap">Sample data is a fictional company with invented vendors. Load your own Tally or Zoho purchase register and the GSTR-2B export from the GST portal to check real books.</div></footer>
-<div class="toast" id="toast"></div>
+<main class="schedules-content">
+  <div class="wrap">
 
-<script src="/app.js?v=2"></script>
+    <section class="sec" id="s-fix" aria-labelledby="h-fix">
+      <div class="secbar">
+        <div class="sec-intro">
+          <h3 id="h-fix">What to fix before filing</h3>
+          <p>Biggest rupee amount first. Each item says what to do and by when.</p>
+        </div>
+        <div class="filters">
+          <button class="btn btn-secondary btn-sm" data-copy="fix" type="button">Copy list</button>
+        </div>
+      </div>
+      <div id="fixList" class="fix-list-container"></div>
+    </section>
+
+    <section class="sec" id="s-gst" aria-labelledby="h-gst">
+      <div class="secbar">
+        <div class="sec-intro">
+          <h3 id="h-gst">Purchase register vs GSTR-2B</h3>
+          <p>Every invoice, matched line by line, with the suggested action for each 2B invoice in IMS (the portal's accept, reject or pending screen). The reason is printed next to each result.</p>
+        </div>
+        <div class="filter-actions-row">
+          <div class="filters-segmented" id="gstF" role="group" aria-label="Filter GST rows"></div>
+          <button class="btn btn-secondary btn-sm" data-copy="gst" type="button">Copy CSV</button>
+        </div>
+      </div>
+      <div class="table-container">
+        <table class="data-table stack">
+          <thead>
+            <tr><th>Status</th><th>IMS action</th><th>Supplier</th><th>Invoice</th><th>Date</th><th class="r">Tax in books</th><th class="r">Tax in 2B</th><th class="r">On hold</th><th>Why</th></tr>
+          </thead>
+          <tbody id="gstT"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="sec" id="s-tds" aria-labelledby="h-tds">
+      <div class="secbar">
+        <div class="sec-intro">
+          <h3 id="h-tds">TDS on this year's bills</h3>
+          <p>Old section numbers (194C, 194J, 194Q…) shown next to section 393 of the Income-tax Act, 2025.</p>
+        </div>
+        <div class="filter-actions-row">
+          <div class="filters-segmented" id="tdsF" role="group" aria-label="Filter TDS rows"></div>
+          <button class="btn btn-secondary btn-sm" data-copy="tds" type="button">Copy CSV</button>
+        </div>
+      </div>
+      <div class="table-container">
+        <table class="data-table stack">
+          <thead>
+            <tr><th>Status</th><th>Supplier</th><th>Date</th><th>Section</th><th class="r">Amount</th><th class="r">Rate</th><th class="r">Should deduct</th><th class="r">Deducted</th><th class="r">Short</th><th>Why</th></tr>
+          </thead>
+          <tbody id="tdsT"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="sec" id="s-emails" aria-labelledby="h-mail">
+      <div class="secbar">
+        <div class="sec-intro">
+          <h3 id="h-mail">Emails to suppliers</h3>
+          <p>Ready to send. Each asks the supplier to file or correct GSTR-1 so the invoice shows up in your next GSTR-2B.</p>
+        </div>
+      </div>
+      <div id="mails" class="mails-container"></div>
+    </section>
+
+    <section class="sec" id="s-dates" aria-labelledby="h-dates">
+      <div class="secbar">
+        <div class="sec-intro">
+          <h3 id="h-dates">Deadlines for this period</h3>
+          <p id="datesP">Monthly-filer dates for the return period.</p>
+        </div>
+      </div>
+      <div id="cal" class="calendar-timeline"></div>
+    </section>
+
+    <section class="sec" id="s-how" aria-label="How it decides">
+      <div class="how-grid">
+        <div class="how-card"><span class="how-n">01</span><h4>Rules decide, every time</h4><p>No AI guesses a number here. Each result comes from a written rule, and the reason is printed next to it, so a CA can check any line in seconds. Same input, same output.</p></div>
+        <div class="how-card"><span class="how-n">02</span><h4>Matching GSTR-2B</h4><p>Pass 1 matches GSTIN + invoice number exactly. Pass 2 forgives formatting ("CP/0412/26-27" = "CP-412") when the amount agrees. Pass 3 finds the same invoice under a slightly different GSTIN (a typo in your vendor master). Invoices booked in an earlier month that the supplier reported late are recognised. Duplicates in books are caught first.</p></div>
+        <div class="how-card"><span class="how-n">03</span><h4>Why 2B is the limit</h4><p>Since April 2026, GSTR-3B cannot claim more ITC than GSTR-2B shows. So anything not matched is shown as on hold, and the supplier gets an email. For each invoice in 2B, an IMS action is suggested: accept what matches, keep a value difference pending until the supplier amends it, reject what isn't yours. In IMS, an invoice you don't act on counts as accepted.</p></div>
+        <div class="how-card"><span class="how-n">04</span><h4>TDS under the Income-tax Act, 2025</h4><p>Non-salary TDS now sits in section 393(1). Books still say 194C or 194J, so both are shown. Thresholds for tax year 2026-27: contracts ₹30,000 per bill or ₹1 lakh a year (1% individual/HUF, 2% others); professional fees 10% and technical fees 2% above ₹50,000; commission 2% above ₹20,000; rent 10% (building) or 2% (machinery) above ₹50,000 a month; goods 0.1% above ₹50 lakh per seller if your turnover crossed ₹10 crore. No valid PAN: 20%.</p></div>
+        <div class="how-card"><span class="how-n">05</span><h4>Section from the ledger</h4><p>When a line has no TDS section, it is read from the ledger name ("Legal fees" → professional). If the booked section disagrees with the ledger ("Consultancy" booked as 194C), both are computed and the higher one is shown, flagged for review.</p></div>
+        <div class="how-card"><span class="how-n">06</span><h4>Interest and disallowance</h4><p>Interest for not deducting is 1% a month or part, from the date TDS became due. If tax is not deducted at all, 30% of the expense can be disallowed when computing income (section 40(a)(ia) in the old Act), so that figure is shown as a risk.</p></div>
+        <div class="how-card"><span class="how-n">07</span><h4>Your data is not kept</h4><p>Files are sent to the server, read in memory to produce this check and the Excel report, then discarded. Nothing is written to disk or a database, and file contents are never logged.</p></div>
+        <div class="how-card"><span class="how-n">08</span><h4>What to check yourself</h4><p>Payment codes for Form 140 are not filled in: pick them from the return utility. QRMP (quarterly) filers have different GST dates. Credit notes and amendments are not matched yet. This is a working aid, not tax advice.</p></div>
+      </div>
+    </section>
+
+  </div>
+</main>
+
+<footer class="app-footer">
+  <div class="wrap footer-inner">
+    <div><strong>FileSignal Ready</strong> · Pre-filing checks for CA firms and finance teams.</div>
+    <div class="footer-note">Files are processed in memory and discarded after each check. A working aid, not tax advice. <a href="https://github.com/punar4/filesignal" target="_blank" rel="noopener">Source</a></div>
+  </div>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="/app.js?v=5"></script>
 </body>
 </html>

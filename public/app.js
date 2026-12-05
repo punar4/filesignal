@@ -11,12 +11,12 @@ function fmtINR(n) {
 const inr = (n) => '₹' + fmtINR(Math.round(n));
 const inr2 = (n) => '₹' + fmtINR(n);
 const GST = {
-  MATCHED: ['Matched', 'ok'], MATCHED_FORMAT: ['Matched (format)', 'ok'], VALUE_MISMATCH: ['Value differs', 'warn'],
+  MATCHED: ['Matched', 'ok'], MATCHED_FORMAT: ['Matched (format)', 'ok'], EARLIER_MONTH: ['Matched (earlier month)', 'ok'], VALUE_MISMATCH: ['Value differs', 'warn'],
   MISSING_IN_2B: ['Not in 2B', 'risk'], GSTIN_MISMATCH: ['GSTIN differs', 'risk'], DUPLICATE: ['Duplicate in books', 'risk'],
   ITC_BLOCKED: ['ITC not available', 'risk'], NOT_IN_BOOKS: ['Not in books', 'warn'],
 };
 const TDS = { OK: ['OK', 'ok'], NOT_DEDUCTED: ['Not deducted', 'risk'], SHORT: ['Short', 'risk'], EXCESS: ['Excess', 'warn'], REVIEW: ['Review', 'warn'] };
-const tag = (m, s) => `<span class="tag t-${m[s][1]}">${m[s][0]}</span>`;
+const tag = (m, s) => { const v = m[s] || ['Review', 'warn']; return `<span class="tag t-${v[1]}">${v[0]}</span>`; };
 let files = { books: null, gstr2b: null }, out = null, gstFilter = 'issues', tdsFilter = 'issues';
 
 // table cell labels for the stacked phone layout
@@ -41,7 +41,7 @@ async function call(path) {
 }
 async function run() {
   if (!files.books || !files.gstr2b) return;
-  $('err').textContent = '';
+  $('err').textContent = ''; $('warn').innerHTML = '';
   document.body.classList.add('busy');
   try {
     out = await (await call('/api/check')).json();
@@ -51,11 +51,11 @@ async function run() {
   finally { document.body.classList.remove('busy'); }
 }
 async function loadSample() {
-  const get = async (u, n) => new File([await (await fetch(u)).blob()], n);
-  files = { books: await get('/samples/purchase-register.xlsx', 'purchase-register.xlsx'), gstr2b: await get('/samples/gstr2b.xlsx', 'gstr2b.xlsx') };
+  const get = async (u, n) => { const r = await fetch(u); if (!r.ok) throw new Error('Could not load the sample files. Refresh and try again.'); return new File([await r.blob()], n); };
+  try { files = { books: await get('/samples/purchase-register.xlsx', 'purchase-register.xlsx'), gstr2b: await get('/samples/gstr2b.xlsx', 'gstr2b.xlsx') }; } catch (e) { $('err').textContent = e.message; return; }
   $('pBooks').textContent = 'Sample loaded (Tally-style)'; $('p2b').textContent = 'Sample loaded (portal-style)';
-  $('dBooks').classList.remove('has'); $('d2b').classList.remove('has');
-  $('period').value = '2026-10'; $('company').value = 'Sunrise Foods Pvt Ltd';
+  $('dBooks').classList.add('has'); $('d2b').classList.add('has');
+  $('period').value = '2026-10'; $('asof').value = '2026-11-20'; $('company').value = 'Sunrise Foods Pvt Ltd'; $('q194').checked = true;
   run();
 }
 
@@ -75,7 +75,8 @@ function render() {
   $('kTds').textContent = inr(tdsDue);
   $('kTdsL').textContent = `TDS to fix, incl. ${inr(t.interest)} interest (${t.counts.NOT_DEDUCTED || 0} not deducted, ${t.counts.SHORT || 0} short)`;
   $('kNext').textContent = `${next.what} · ${days === 0 ? 'due today' : days > 0 ? `in ${days} day${days > 1 ? 's' : ''}` : `${-days} days ago`}`;
-  $('kNextL').textContent = 'next deadline, ' + next.date;
+  $('kNextL').textContent = 'Due ' + new Date(next.date + 'T00:00:00Z').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+  $('warn').innerHTML = (meta.warnings || []).map((w) => `<li>${esc(w)}</li>`).join('');
   $('chartT').textContent = `Where ${monthName}'s ITC stands`;
 
   const groups = {};
@@ -83,7 +84,7 @@ function render() {
   const extra = rec.results.filter((r) => r.status === 'NOT_IN_BOOKS').reduce((a, r) => a + r.tax2B, 0);
   const max = Math.max(1, ...Object.values(groups), extra);
   const col = { ok: 'var(--ok)', warn: 'var(--warn)', risk: 'var(--risk)' };
-  const order = ['MATCHED', 'MATCHED_FORMAT', 'VALUE_MISMATCH', 'MISSING_IN_2B', 'GSTIN_MISMATCH', 'ITC_BLOCKED', 'DUPLICATE'];
+  const order = ['MATCHED', 'MATCHED_FORMAT', 'EARLIER_MONTH', 'VALUE_MISMATCH', 'MISSING_IN_2B', 'GSTIN_MISMATCH', 'ITC_BLOCKED', 'DUPLICATE'];
   $('bars').innerHTML = order.filter((k) => groups[k]).map((k) => `<div class="bar"><span>${GST[k][0]}</span><span class="t"><i style="width:${(groups[k] / max * 100).toFixed(1)}%;background:${col[GST[k][1]]}"></i></span><span class="n">${inr(groups[k])}</span></div>`).join('')
     + (extra ? `<div class="bar"><span>In 2B, not in books</span><span class="t"><i style="width:${(extra / max * 100).toFixed(1)}%;background:repeating-linear-gradient(45deg,var(--warn) 0 4px,transparent 4px 8px)"></i></span><span class="n">${inr(extra)}</span></div>` : '')
     || '<p class="k">No invoices for this period.</p>';
@@ -92,11 +93,11 @@ function render() {
   $('cFix').textContent = fix.length;
   $('fixList').innerHTML = fix.map((i) => `<div class="fix"><span class="tg"><span class="tag t-${kindOf(i)[1]}">${kindOf(i)[0]}</span></span><div><b>${esc(i.title)}</b><div class="d">${esc(i.detail)}</div><div class="when">${esc(i.by)}</div></div><span class="amt">${i.amount ? inr(i.amount) : ''}</span></div>`).join('') || '<p>Nothing to fix.</p>';
 
-  const gIssues = rec.results.filter((r) => !r.status.startsWith('MATCHED'));
+  const gIssues = rec.results.filter((r) => !r.status.startsWith('MATCHED') && r.status !== 'EARLIER_MONTH');
   $('cGst').textContent = gIssues.length;
   $('gstF').innerHTML = [['issues', `Needs action (${gIssues.length})`], ['all', `All (${rec.results.length})`]].map(([k, l]) => `<button data-gf="${k}" aria-pressed="${gstFilter === k}">${l}</button>`).join('');
   const gRows = gstFilter === 'all' ? rec.results : gIssues;
-  $('gstT').innerHTML = gRows.map((r) => `<tr><td>${tag(GST, r.status)}</td><td>${esc(r.vendor)}<div class="k">${esc(r.gstin)}${r.gstinValid ? '' : ' · invalid checksum'}</div></td><td>${esc(r.invBooks || '—')}${r.inv2B && r.inv2B !== r.invBooks ? '<div class="k">2B: ' + esc(r.inv2B) + '</div>' : ''}</td><td style="white-space:nowrap">${esc(r.date)}</td><td class="r">${r.taxBooks ? inr2(r.taxBooks) : '—'}</td><td class="r">${r.tax2B ? inr2(r.tax2B) : '—'}</td><td class="r">${r.atRisk ? '<b>' + inr2(r.atRisk) + '</b>' : ''}</td><td class="why">${esc(r.reason)}</td></tr>`).join('') || '<tr><td colspan="8">No rows.</td></tr>';
+  $('gstT').innerHTML = gRows.map((r) => `<tr><td>${tag(GST, r.status)}</td><td class="ims">${r.ims ? `<span class="ims-${r.ims === 'Accept' ? 'ok' : r.ims === 'Keep pending' ? 'warn' : r.ims.startsWith('Reject') ? 'risk' : 'warn'}">${esc(r.ims)}</span>` : (r.status === 'MISSING_IN_2B' ? '<span class="k">Not in 2B yet</span>' : '<span class="k">—</span>')}</td><td>${esc(r.vendor)}<div class="k">${esc(r.gstin)}${r.gstinValid ? '' : ' · invalid checksum'}</div></td><td>${esc(r.invBooks || '—')}${r.inv2B && r.inv2B !== r.invBooks ? '<div class="k">2B: ' + esc(r.inv2B) + '</div>' : ''}</td><td style="white-space:nowrap">${esc(r.date)}</td><td class="r">${r.taxBooks ? inr2(r.taxBooks) : '—'}</td><td class="r">${r.tax2B ? inr2(r.tax2B) : '—'}</td><td class="r">${r.atRisk ? '<b>' + inr2(r.atRisk) + '</b>' : ''}</td><td class="why">${esc(r.reason)}</td></tr>`).join('') || '<tr><td colspan="9">No rows.</td></tr>';
 
   const tIssues = tds.results.filter((r) => r.status !== 'OK');
   $('cTds').textContent = tIssues.length;
@@ -116,8 +117,8 @@ function toCSV(rows, cols) {
   return [cols.map((c) => e(c[1])).join(',')].concat(rows.map((r) => cols.map((c) => e(typeof c[0] === 'function' ? c[0](r) : r[c[0]])).join(','))).join('\n');
 }
 function csvFor(kind) {
-  if (kind === 'gst') return toCSV(out.rec.results, [[(r) => GST[r.status][0], 'Status'], ['vendor', 'Vendor'], ['gstin', 'GSTIN'], ['invBooks', 'Invoice (books)'], ['inv2B', 'Invoice (2B)'], ['date', 'Date'], ['taxBooks', 'Tax in books'], ['tax2B', 'Tax in 2B'], ['claimable', 'Claimable'], ['atRisk', 'On hold'], ['reason', 'Why']]);
-  return toCSV(out.tds.results, [[(r) => TDS[r.status][0], 'Status'], ['vendor', 'Vendor'], ['pan', 'PAN'], ['date', 'Date'], ['inv', 'Invoice'], ['ledger', 'Ledger'], ['section', 'Old section'], ['newRef', 'Income-tax Act 2025'], ['amount', 'Amount'], ['rate', 'Rate %'], ['expected', 'Should deduct'], ['deducted', 'Deducted'], ['short', 'Short'], ['interest', 'Interest'], ['note', 'Why']]);
+  if (kind === 'gst') return toCSV(out.rec.results, [[(r) => (GST[r.status] || [r.status])[0], 'Status'], ['ims', 'IMS action'], ['vendor', 'Vendor'], ['gstin', 'GSTIN'], ['invBooks', 'Invoice (books)'], ['inv2B', 'Invoice (2B)'], ['date', 'Date'], ['taxBooks', 'Tax in books'], ['tax2B', 'Tax in 2B'], ['claimable', 'Claimable'], ['atRisk', 'On hold'], ['reason', 'Why']]);
+  return toCSV(out.tds.results, [[(r) => (TDS[r.status] || [r.status])[0], 'Status'], ['vendor', 'Vendor'], ['pan', 'PAN'], ['date', 'Date'], ['inv', 'Invoice'], ['ledger', 'Ledger'], ['section', 'Old section'], ['newRef', 'Income-tax Act 2025'], ['amount', 'Amount'], ['rate', 'Rate %'], ['expected', 'Should deduct'], ['deducted', 'Deducted'], ['short', 'Short'], ['interest', 'Interest'], ['note', 'Why']]);
 }
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 1800); }
 async function copy(text, what) { try { await navigator.clipboard.writeText(text); toast(what + ' copied'); } catch (e) { toast('Copy was blocked by the browser'); } }
@@ -135,7 +136,7 @@ document.addEventListener('click', async (e) => {
     b.disabled = true;
     try {
       const blob = await (await call('/api/report')).blob();
-      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `fileready-${$('period').value}.xlsx`;
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `filesignal-ready-${$('period').value}.xlsx`;
       document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     } catch (err) { $('err').textContent = err.message; } finally { b.disabled = false; }
   }
