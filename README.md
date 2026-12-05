@@ -11,7 +11,7 @@ Upload a purchase register and GSTR-2B and get the ITC on hold, the TDS that was
 [![Watch](https://img.shields.io/badge/companion-FileSignal%20Watch-1f7a4d?style=for-the-badge)](https://filesignal-watch.onrender.com)
 
 ![Node](https://img.shields.io/badge/node-%3E%3D20-339933?logo=node.js&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-11%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-15%20passing-brightgreen)
 ![AI](https://img.shields.io/badge/AI%20models-none-blue)
 ![Storage](https://img.shields.io/badge/data%20stored-none-blue)
 ![npm audit](https://img.shields.io/badge/npm%20audit-0%20vulnerabilities-brightgreen)
@@ -174,13 +174,14 @@ flowchart TD
 | Nothing stored | Uploads live in memory for one request. No disk, no database |
 | No data in logs | Only method, path, status and time are logged. Never file contents, names, GSTINs or PANs |
 | File checks | Type decided from the file's bytes, not its name. Only .csv / .xlsx / .json, max 10 MB, max 50,000 rows |
+| Zip-bomb guard | An .xlsx is a zip; its size when unpacked is read before parsing, and anything over 150 MB is refused |
 | Formulas never run | Excel formulas in uploads are never evaluated. Text starting with `= + - @` is neutralised in every export (CSV/Excel injection) |
-| Browser hardening | Strict Content-Security-Policy (no inline or third-party scripts), no framing, no referrer, HSTS |
-| Abuse limits | 30 API requests per minute per IP; request and header timeouts |
+| Browser hardening | Strict Content-Security-Policy (no inline or third-party scripts or fonts; fonts are self-hosted), no framing, no referrer, HSTS |
+| Abuse limits | 30 API requests per minute per IP; at most 3 checks at once (others get "busy, retry"); request and header timeouts |
 | Private mode | Set `ACCESS_KEY`; the API then requires it (constant-time comparison) |
 | Errors | Specific messages for bad input, generic ones otherwise. No stack traces |
 | Container | Alpine image running as the non-root `node` user |
-| Dependencies | `npm audit`: 0 known vulnerabilities |
+| Dependencies | Dependabot weekly; tests run on every push (GitHub Actions). `npm audit` lists moderate findings inside exceljs's zip-writing helpers, which never receive user input |
 
 Every guardrail has a test in [`test/fileready.test.js`](test/fileready.test.js).
 
@@ -190,7 +191,7 @@ Every guardrail has a test in [`test/fileready.test.js`](test/fileready.test.js)
 git clone https://github.com/punar4/filesignal.git
 cd filesignal
 npm install
-npm test        # 11 tests
+npm test        # 15 tests
 npm start       # http://localhost:3000
 ```
 
@@ -246,9 +247,9 @@ npm test
 
 | Area | What's checked |
 |---|---|
-| Engine | Every planted problem found with exact amounts; GSTIN checksum; invoice-format matching; ledger → section |
-| Readers | Tally-style and portal-style Excel give the same results as CSV; disguised and corrupt files rejected; formulas never evaluated |
-| API | Check and Excel report end to end; formula injection neutralised; input validation; size limits; access key; rate limit |
+| Engine | Every planted problem found with exact amounts; GSTIN checksum; invoice-format matching; ledger → section; late-reported invoices from earlier months; Excel date numbers; skipped-row warnings; suggested IMS action for every 2B invoice |
+| Readers | Tally-style and portal-style Excel give the same results as CSV; disguised and corrupt files rejected; formulas never evaluated; zip bombs refused |
+| API | Check and Excel report end to end; formula injection neutralised; input validation; size limits; access key; rate limit; busy limit |
 | Web | Security headers, no path traversal, no stack traces |
 
 ## Deployment
@@ -273,7 +274,8 @@ docker build -t filesignal . && docker run -p 3000:3000 filesignal
 - [x] GSTR-2B reconciliation with three-pass matching
 - [x] TDS under the Income-tax Act 2025
 - [x] Excel workpaper and supplier emails
-- [x] [FileSignal Watch](https://github.com/punar4/filesignal-watch): portal-downtime alerts
+- [x] [FileSignal Watch](https://github.com/punar4/filesignal-watch): portal-downtime alerts, with quiet hours for the nightly GST maintenance window
+- [ ] Credit/debit notes and amendments (CDNR, B2BA) in the matcher
 - [ ] Pull purchase data straight from Zoho Books
 - [ ] Multi-client desk view: every client's ITC on hold and next deadline on one screen
 - [ ] Help with mid-filing failures (session drops, submit errors)
@@ -284,6 +286,8 @@ docker build -t filesignal . && docker run -p 3000:3000 filesignal
 - Form 140 payment codes are not filled in, because published mappings disagree. Take them from the return preparation utility.
 - GST dates assume monthly filers. QRMP (quarterly) filers use different dates.
 - For yearly TDS thresholds, upload the tax year to date.
+- Credit notes, amendments, RCM and imports in GSTR-2B are not matched yet.
+- Old .xls files are not accepted; save as .xlsx or .csv.
 - This is a working aid, not tax advice.
 
 ---
