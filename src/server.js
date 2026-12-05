@@ -1,4 +1,4 @@
-// FileReady HTTP server.
+// FileSignal Ready HTTP server.
 // Security posture: nothing is stored (uploads live in memory for one request), no request
 // bodies or file contents are logged, strict CSP, rate limits, size/type caps, validated
 // inputs, generic errors, and an optional access key for private deployments.
@@ -90,13 +90,23 @@ function createApp() {
     return E.runAll({ booksRows: books.rows, twoBRows: twoB.rows, ...p });
   }
 
-  const handle = (fn) => (req, res, next) => upload(req, res, (err) => (err ? next(err) : Promise.resolve(fn(req, res)).catch(next)));
+  // Parsing spreadsheets is memory-heavy; cap how many run at once so a burst can't exhaust the server.
+  const MAX_CONCURRENT = Number(process.env.MAX_CONCURRENT || 3);
+  let running = 0;
+  const handle = (fn) => (req, res, next) => {
+    if (running >= MAX_CONCURRENT) return res.status(503).set('Retry-After', '5').json({ error: 'The server is busy with other checks. Try again in a few seconds.' });
+    running++;
+    let done = false;
+    const release = () => { if (!done) { done = true; running--; } };
+    res.on('finish', release); res.on('close', release);
+    upload(req, res, (err) => (err ? next(err) : Promise.resolve(fn(req, res)).catch(next)));
+  };
 
   app.post('/api/check', handle(async (req, res) => res.json(await analyse(req))));
   app.post('/api/report', handle(async (req, res) => {
     const out = await analyse(req);
     const buf = await buildWorkbook(out);
-    const name = `fileready-${out.meta.period}.xlsx`;
+    const name = `filesignal-ready-${out.meta.period}.xlsx`;
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', `attachment; filename="${name}"`);
     res.send(Buffer.from(buf));

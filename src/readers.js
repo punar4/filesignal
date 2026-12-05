@@ -5,7 +5,7 @@
 const ExcelJS = require('exceljs');
 const E = require('./engine.js');
 
-const LIMITS = { maxRows: 50000, maxCols: 80, maxSheets: 30, maxCellChars: 500 };
+const LIMITS = { maxRows: 50000, maxCols: 80, maxSheets: 30, maxCellChars: 500, maxUnzippedMB: 150, maxZipEntries: 2000 };
 
 class InputError extends Error {}
 
@@ -69,7 +69,33 @@ function gridToRows(grid) {
   return rows;
 }
 
+// An .xlsx is a zip. A small file can unpack to gigabytes (a "zip bomb") and exhaust memory,
+// so read the zip's central directory first and refuse anything that would unpack too large.
+function zipTooLarge(buf) {
+  const minEOCD = 22;
+  let eocd = -1;
+  for (let i = buf.length - minEOCD; i >= Math.max(0, buf.length - minEOCD - 65535); i--) {
+    if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) return 'This Excel file could not be opened. Save it again as .xlsx or .csv.';
+  const entries = buf.readUInt16LE(eocd + 10);
+  let p = buf.readUInt32LE(eocd + 16);
+  if (entries > LIMITS.maxZipEntries) return 'This Excel file has too many parts to be a normal export.';
+  let total = 0;
+  for (let n = 0; n < entries; n++) {
+    if (p + 46 > buf.length || buf.readUInt32LE(p) !== 0x02014b50) return 'This Excel file could not be opened. Save it again as .xlsx or .csv.';
+    const size = buf.readUInt32LE(p + 24);
+    if (size === 0xffffffff) return 'This Excel file is too large to process.'; // zip64 entry
+    total += size;
+    if (total > LIMITS.maxUnzippedMB * 1024 * 1024) return 'This Excel file unpacks to more data than a normal export. Save the sheet you need as .csv and try again.';
+    p += 46 + buf.readUInt16LE(p + 28) + buf.readUInt16LE(p + 30) + buf.readUInt16LE(p + 32);
+  }
+  return null;
+}
+
 async function readXlsx(buf, prefer) {
+  const tooBig = zipTooLarge(buf);
+  if (tooBig) throw new InputError(tooBig);
   const wb = new ExcelJS.Workbook();
   try { await wb.xlsx.load(buf); } catch (e) { throw new InputError('This Excel file could not be opened. Save it again as .xlsx or .csv.'); }
   if (wb.worksheets.length > LIMITS.maxSheets) throw new InputError('Too many sheets in this workbook.');
@@ -117,4 +143,4 @@ async function readUpload(buf, kind) {
   return { rows, type, sheet };
 }
 
-module.exports = { readUpload, sniff, InputError, LIMITS };
+module.exports = { readUpload, sniff, InputError, LIMITS, zipTooLarge };
