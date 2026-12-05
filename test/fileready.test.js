@@ -154,3 +154,59 @@ test('web: security headers, no path traversal, no stack traces', async () => {
     assert.equal((await fetch(s.url + '/samples/gstr2b.xlsx')).status, 200);
   } finally { s.close(); }
 });
+
+test('readers: refuses Excel files that would unpack to huge sizes (zip bomb)', async () => {
+  const { zipTooLarge } = require('../src/readers.js');
+  // minimal zip whose central directory claims a 200 MB entry
+  const name = Buffer.from('xl/worksheets/sheet1.xml');
+  const local = Buffer.alloc(30); local.writeUInt32LE(0x04034b50, 0);
+  local.writeUInt16LE(name.length, 26);
+  const cd = Buffer.alloc(46); cd.writeUInt32LE(0x02014b50, 0);
+  cd.writeUInt32LE(200 * 1024 * 1024, 24); cd.writeUInt16LE(name.length, 28);
+  const eocd = Buffer.alloc(22); eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(1, 8); eocd.writeUInt16LE(1, 10);
+  eocd.writeUInt32LE(46 + name.length, 12); eocd.writeUInt32LE(30 + name.length, 16);
+  const bomb = Buffer.concat([local, name, cd, name, eocd]);
+  assert.match(zipTooLarge(bomb), /unpacks to more data/);
+  await assert.rejects(readUpload(bomb, 'books'), /unpacks to more data/);
+  assert.equal(zipTooLarge(S('sample_gstr2b_portal_style.xlsx')), null); // real export passes
+});
+
+test('engine: Excel serial dates and invoices from earlier months reported late', () => {
+  assert.equal(E.parseDate('45658').toISOString().slice(0, 10), '2025-01-01');
+  assert.equal(E.parseDate(45658.5).toISOString().slice(0, 10), '2025-01-01');
+  const g = '27AAPFU0939F1ZV';
+  const books = [
+    { vendor_name: 'Acme', vendor_gstin: g, invoice_no: 'A-9', invoice_date: '2026-09-28', taxable_value: 1000, igst: 180, expense_ledger: 'Office supplies' },
+    { vendor_name: 'Acme', vendor_gstin: g, invoice_no: 'A-10', invoice_date: '2026-10-03', taxable_value: 500, igst: 90, expense_ledger: 'Office supplies' },
+    { vendor_name: 'NoDate', vendor_gstin: g, invoice_no: 'X1', invoice_date: 'sometime', taxable_value: 10, igst: 1.8, expense_ledger: 'Office supplies' },
+  ];
+  const twoB = [
+    { 'GSTIN of supplier': g, 'Invoice number': 'A-9', 'Invoice Date': '2026-09-28', 'Taxable Value': 1000, 'Integrated Tax': 180 },
+    { 'GSTIN of supplier': g, 'Invoice number': 'A/10', 'Invoice Date': '2026-10-03', 'Taxable Value': 500, 'Integrated Tax': 90 },
+  ];
+  const o = E.runAll({ booksRows: books, twoBRows: twoB, period: 202610, asOf: ASOF, buyerTurnoverAbove10Cr: false, company: '' });
+  const st = o.rec.results.map((r) => r.status).sort();
+  assert.deepEqual(st, ['EARLIER_MONTH', 'MATCHED']);
+  assert.equal(o.rec.summary.claimable, 270);
+  assert.equal(o.meta.skipped.booksNoDate, 1);
+  assert.ok(o.meta.warnings.some((w) => /no readable invoice date/.test(w)));
+});
+
+test('api: refuses work when too many checks are already running', async () => {
+  const s = await serve({ MAX_CONCURRENT: '0' });
+  try {
+    const r = await fetch(s.url + '/api/check', { method: 'POST', body: XL() });
+    assert.equal(r.status, 503);
+    assert.equal(r.headers.get('retry-after'), '5');
+  } finally { s.close(); }
+});
+
+test('engine: suggests an IMS action for every invoice in 2B', () => {
+  const o = E.runAll({ booksRows: E.parseCSV(S('sample_purchase_register.csv').toString()), twoBRows: E.parseCSV(S('sample_gstr2b_oct2026.csv').toString()), period: 202610, asOf: ASOF, buyerTurnoverAbove10Cr: true, company: '' });
+  const by = (st) => o.rec.results.filter((r) => r.status === st);
+  assert.ok(by('MATCHED').every((r) => r.ims === 'Accept'));
+  assert.ok(by('VALUE_MISMATCH').every((r) => r.ims === 'Keep pending'));
+  assert.ok(by('NOT_IN_BOOKS').every((r) => /^Reject if not yours/.test(r.ims)));
+  assert.ok(by('MISSING_IN_2B').every((r) => r.ims === ''), 'no IMS action for invoices not in 2B');
+});

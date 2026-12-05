@@ -4,7 +4,7 @@
 const ExcelJS = require('exceljs');
 
 const LABEL = {
-  MATCHED: 'Matched', MATCHED_FORMAT: 'Matched (format)', VALUE_MISMATCH: 'Value differs', MISSING_IN_2B: 'Not in 2B',
+  MATCHED: 'Matched', MATCHED_FORMAT: 'Matched (format)', EARLIER_MONTH: 'Matched (earlier month)', VALUE_MISMATCH: 'Value differs', MISSING_IN_2B: 'Not in 2B',
   GSTIN_MISMATCH: 'GSTIN differs', DUPLICATE: 'Duplicate in books', ITC_BLOCKED: 'ITC not available', NOT_IN_BOOKS: 'Not in books',
   OK: 'OK', NOT_DEDUCTED: 'Not deducted', SHORT: 'Short', EXCESS: 'Excess', REVIEW: 'Review',
 };
@@ -72,7 +72,7 @@ async function buildWorkbook(out) {
   ], fix, ['amount']);
 
   sheet(wb, 'GST vs 2B', [
-    { key: 'status', label: 'Status', width: 18, get: (r) => LABEL[r.status] }, { key: 'vendor', label: 'Vendor', width: 30 },
+    { key: 'status', label: 'Status', width: 18, get: (r) => LABEL[r.status] }, { key: 'ims', label: 'IMS action', width: 22, wrap: true }, { key: 'vendor', label: 'Vendor', width: 30 },
     { key: 'gstin', label: 'GSTIN', width: 18 }, { key: 'invBooks', label: 'Invoice (books)', width: 18 }, { key: 'inv2B', label: 'Invoice (2B)', width: 18 },
     { key: 'date', label: 'Date', width: 12 }, { key: 'taxBooks', label: 'Tax in books', width: 14 }, { key: 'tax2B', label: 'Tax in 2B', width: 14 },
     { key: 'claimable', label: 'Claimable', width: 14 }, { key: 'atRisk', label: 'On hold', width: 14 }, { key: 'reason', label: 'Why', width: 80, wrap: true },

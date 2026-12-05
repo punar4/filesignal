@@ -17,6 +17,8 @@
     if (!v) return null;
     if (v instanceof Date) return v;
     const s = String(v).trim();
+    // Excel stores dates as day counts from 1899-12-30 when the cell isn't formatted as a date
+    if (/^\d{5}(\.\d+)?$/.test(s) && +s >= 20000 && +s <= 80000) return new Date(Date.UTC(1899, 11, 30) + Math.floor(+s) * 86400000);
     let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
     if (m) return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
     m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})$/); // dd-mm-yyyy (Indian)
@@ -189,6 +191,13 @@
 
   // ---------- GSTR-2B reconciliation ----------
   function reconcile(booksAll, twoB, opts) {
+    // Suggested action in the GST portal's Invoice Management System (IMS) for the 2B record.
+    // Only invoices that appear in 2B have an IMS action. No action = deemed accepted.
+    const IMS = {
+      MATCHED: 'Accept', MATCHED_FORMAT: 'Accept', EARLIER_MONTH: 'Accept',
+      VALUE_MISMATCH: 'Keep pending', GSTIN_MISMATCH: 'Accept after fixing GSTIN in books',
+      NOT_IN_BOOKS: 'Reject if not yours, else book and accept', ITC_BLOCKED: 'Review', DUPLICATE: 'Accept once; delete the duplicate in books',
+    };
     const period = opts.period; // YYYYMM of the return period
     const tol = opts.tolerance ?? 1;
     const books = booksAll.filter((b) => b.gstin && taxOf(b) > 0 && ymKey(b.date) === period);
@@ -253,6 +262,22 @@
       results.push(mk('MISSING_IN_2B', b, null, 'Not in GSTR-2B. The supplier has not reported it in GSTR-1/IFF (or it is pending/rejected in IMS). Since Apr 2026, 3B cannot claim ITC above 2B, so hold this ITC and chase the supplier.', taxOf(b)));
     });
 
+    // 2B lines that belong to an invoice booked in an EARLIER month (supplier reported it late)
+    const periodStart = new Date(Date.UTC(Math.floor(period / 100), (period % 100) - 1, 1));
+    const earlier = booksAll.filter((b) => b.gstin && taxOf(b) > 0 && b.date && b.date < periodStart);
+    const usedEarlier = new Set();
+    twoB.forEach((t, j) => {
+      if (used2B.has(j)) return;
+      const k = earlier.findIndex((b, i) => !usedEarlier.has(i) && b.gstin === t.gstin && (normInv(b.inv) === normInv(t.inv) || invCore(b.inv) === invCore(t.inv)) && Math.abs(taxOf(b) - taxOf(t)) <= tol);
+      if (k < 0) return;
+      usedEarlier.add(k); used2B.add(j);
+      const b = earlier[k];
+      const r = t.itcavl
+        ? mk('EARLIER_MONTH', b, t, `Booked in ${b.date.toLocaleString('en-IN', { month: 'short', year: 'numeric', timeZone: 'UTC' })}, but the supplier reported it late, in this month's 2B. It can be claimed in this GSTR-3B if it wasn't claimed before (check the time limit for the year).`, 0)
+        : mk('ITC_BLOCKED', b, t, `Booked in an earlier month and reported late in this 2B, but 2B marks ITC as not available${t.reason ? ' (' + t.reason + ')' : ''}.`, taxOf(b));
+      results.push(r);
+    });
+
     // 2B lines with no books entry
     twoB.forEach((t, j) => {
       if (used2B.has(j)) return;
@@ -273,11 +298,11 @@
     }
     function mk(status, b, t, reason, atRisk, extra) {
       return {
-        status, reason, atRisk: r2(atRisk), extraIn2B: r2(extra || 0),
+        status, reason, ims: t ? (IMS[status] || 'Review') : '', atRisk: r2(atRisk), extraIn2B: r2(extra || 0),
         vendor: (b && b.vendor) || (t && t.vendor) || '', gstin: (b && b.gstin) || (t && t.gstin) || '',
         invBooks: b ? b.inv : '', inv2B: t ? t.inv : '', date: fmtDate((b && b.date) || (t && t.date)),
         taxBooks: b ? taxOf(b) : 0, tax2B: t ? taxOf(t) : 0, taxable: b ? b.taxable : t.taxable,
-        claimable: status === 'MATCHED' || status === 'MATCHED_FORMAT' ? (b ? taxOf(b) : 0) : status === 'VALUE_MISMATCH' ? Math.min(taxOf(b), taxOf(t)) : 0,
+        claimable: status === 'MATCHED' || status === 'MATCHED_FORMAT' ? (b ? taxOf(b) : 0) : status === 'EARLIER_MONTH' ? taxOf(t) : status === 'VALUE_MISMATCH' ? Math.min(taxOf(b), taxOf(t)) : 0,
         gstinValid: validGSTIN((b && b.gstin) || (t && t.gstin)),
       };
     }
@@ -543,6 +568,7 @@
         GSTIN_MISMATCH: [`Fix ${r.vendor}'s GSTIN in the vendor master`, `Books say ${r.gstin}; the invoice is in 2B under another GSTIN. Correct it, then claim.`],
         DUPLICATE: [`Delete the duplicate entry of ${r.invBooks} (${r.vendor})`, 'Booked twice. Claiming both would double the credit.'],
         ITC_BLOCKED: [`Don't claim ITC on ${r.invBooks} (${r.vendor})`, '2B marks it as not available. Check place of supply with the supplier.'],
+        EARLIER_MONTH: [`Claim late-reported ITC on ${r.invBooks} (${r.vendor})`, `Booked in an earlier month; the supplier reported it in this month's 2B (tax ${R(r.tax2B)}). Claim it in this GSTR-3B if it was not claimed before.`],
         NOT_IN_BOOKS: [`${r.vendor} ${r.inv2B}: book it, or reject it in IMS`, `In your 2B (tax ${R(r.tax2B)}) but not in books. If it is not your purchase, reject it in IMS before filing 3B.`],
       }[r.status];
       if (m) items.push({ area: 'GST', status: r.status, amount: r.atRisk || r.tax2B, title: m[0], detail: m[1], by: 'Before GSTR-3B, ' + due3B.dateStr });
@@ -568,7 +594,19 @@
     const mails = followUps(rec, company);
     const fix = fixList(rec, tds, cal, asOf);
     const monthName = new Date(Date.UTC(Math.floor(period / 100), (period % 100) - 1, 1)).toLocaleString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' });
-    return { meta: { period, asOf: fmtDate(asOf), monthName, company, booksRows: booksRows.length, twoBRows: twoBRows.length }, rec, tds, cal: cal.map((c) => ({ ...c, date: c.dateStr })), mails, fix };
+    const skipped = {
+      booksNoDate: books.filter((b) => !b.date).length,
+      booksNoAmount: books.filter((b) => b.date && !(b.taxable > 0)).length,
+      twoBNoDate: twoB.filter((t) => !t.date).length,
+      twoBOtherPeriod: 0,
+    };
+    const warnings = [];
+    if (skipped.booksNoDate) warnings.push(`${skipped.booksNoDate} purchase-register row${skipped.booksNoDate > 1 ? 's have' : ' has'} no readable invoice date and ${skipped.booksNoDate > 1 ? 'were' : 'was'} left out.`);
+    if (skipped.booksNoAmount) warnings.push(`${skipped.booksNoAmount} purchase-register row${skipped.booksNoAmount > 1 ? 's have' : ' has'} no taxable value and ${skipped.booksNoAmount > 1 ? 'were' : 'was'} left out.`);
+    if (skipped.twoBNoDate) warnings.push(`${skipped.twoBNoDate} GSTR-2B row${skipped.twoBNoDate > 1 ? 's have' : ' has'} no readable invoice date.`);
+    const inPeriod = books.filter((b) => ymKey(b.date) === period).length;
+    if (books.length && !inPeriod) warnings.push(`No purchase-register invoices are dated ${monthName}. Check the return period.`);
+    return { meta: { period, asOf: fmtDate(asOf), monthName, company, booksRows: booksRows.length, twoBRows: twoBRows.length, skipped, warnings }, rec, tds, cal: cal.map((c) => ({ ...c, date: c.dateStr })), mails, fix };
   }
 
   function fmtINR(n) {
