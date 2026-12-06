@@ -10,7 +10,7 @@ Upload a purchase register and GSTR-2B and get the ITC on hold, the TDS that was
 [![Live demo](https://img.shields.io/badge/demo-filesignal.onrender.com-111?style=for-the-badge)](https://filesignal.onrender.com)
 [![Watch](https://img.shields.io/badge/companion-FileSignal%20Watch-1f7a4d?style=for-the-badge)](https://filesignal-watch.onrender.com)
 
-![Node](https://img.shields.io/badge/node-%3E%3D20-339933?logo=node.js&logoColor=white)
+![Node](https://img.shields.io/badge/node-%3E%3D22-339933?logo=node.js&logoColor=white)
 ![Tests](https://img.shields.io/badge/tests-15%20passing-brightgreen)
 ![AI](https://img.shields.io/badge/AI%20models-none-blue)
 ![Storage](https://img.shields.io/badge/data%20stored-none-blue)
@@ -195,7 +195,7 @@ npm test        # 15 tests
 npm start       # http://localhost:3000
 ```
 
-Requires Node.js 20 or newer.
+Requires Node.js 22 or newer.
 
 ## API
 
