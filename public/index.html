@@ -304,7 +304,7 @@
 
     <section class="sec" id="s-how" aria-label="How it decides">
       <div class="how-grid">
-        <div class="how-card"><span class="how-n">01</span><h4>Rules decide, every time</h4><p>No AI guesses a number here. Each result comes from a written rule, and the reason is printed next to it, so a CA can check any line in seconds. Same input, same output.</p></div>
+        <div class="how-card"><span class="how-n">01</span><h4>Rules decide, every time</h4><p>No AI guesses a number here. Each result comes from a written rule, and the reason is printed next to it, so an accountant can check any line in seconds. Same input, same output.</p></div>
         <div class="how-card"><span class="how-n">02</span><h4>Matching GSTR-2B</h4><p>Pass 1 matches GSTIN + invoice number exactly. Pass 2 forgives formatting ("CP/0412/26-27" = "CP-412") when the amount agrees. Pass 3 finds the same invoice under a slightly different GSTIN (a typo in your vendor master). Invoices booked in an earlier month that the supplier reported late are recognised. Duplicates in books are caught first.</p></div>
         <div class="how-card"><span class="how-n">03</span><h4>Why 2B is the limit</h4><p>Since April 2026, GSTR-3B cannot claim more ITC than GSTR-2B shows. So anything not matched is shown as on hold, and the supplier gets an email. For each invoice in 2B, an IMS action is suggested: accept what matches, keep a value difference pending until the supplier amends it, reject what isn't yours. In IMS, an invoice you don't act on counts as accepted.</p></div>
         <div class="how-card"><span class="how-n">04</span><h4>TDS under the Income-tax Act, 2025</h4><p>Non-salary TDS now sits in section 393(1). Books still say 194C or 194J, so both are shown. Thresholds for tax year 2026-27: contracts ₹30,000 per bill or ₹1 lakh a year (1% individual/HUF, 2% others); professional fees 10% and technical fees 2% above ₹50,000; commission 2% above ₹20,000; rent 10% (building) or 2% (machinery) above ₹50,000 a month; goods 0.1% above ₹50 lakh per seller if your turnover crossed ₹10 crore. No valid PAN: 20%.</p></div>
@@ -320,7 +320,7 @@
 
 <footer class="app-footer">
   <div class="wrap footer-inner">
-    <div><strong>FileSignal Ready</strong> · Pre-filing checks for CA firms and finance teams.</div>
+    <div><strong>FileSignal Ready</strong> · Pre-filing checks for SME finance teams and CFO desks.</div>
     <div class="footer-note">Files are processed in memory and discarded after each check. A working aid, not tax advice. <a href="https://github.com/punar4/filesignal" target="_blank" rel="noopener">Source</a></div>
   </div>
 </footer>

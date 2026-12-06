@@ -4,7 +4,7 @@
 
 **Know what's ready. Know when to file.**
 
-Pre-filing GST and TDS checks for CA firms and virtual-CFO desks.
+Pre-filing GST and TDS checks for SME finance teams and virtual-CFO desks.
 Upload a purchase register and GSTR-2B and get the ITC on hold, the TDS that was missed, a ranked fix list and an Excel workpaper, in seconds.
 
 [![Live demo](https://img.shields.io/badge/demo-filesignal.onrender.com-111?style=for-the-badge)](https://filesignal.onrender.com)
@@ -65,7 +65,7 @@ For a desk with 50+ clients, that's days of spreadsheet matching squeezed betwee
 | 📅 **Deadline calendar** | 7th / 11th / 14th / 20th and the quarterly Form 140 |
 | 📊 **Excel workpaper** | 6 sheets: Summary, Fix list, GST vs 2B, TDS check, Supplier emails, Deadlines |
 
-**No AI model is used.** Every result comes from a written rule, and the reason is printed next to it, so a CA can audit any line in seconds. The same input always gives the same output.
+**No AI model is used.** Every result comes from a written rule, and the reason is printed next to it, so an accountant can audit any line in seconds. The same input always gives the same output.
 
 ## Demo
 
