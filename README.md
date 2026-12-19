@@ -1,6 +1,6 @@
 <div align="center">
 
-# FileSignal Ready
+# File Ready (part of FileSignal)
 
 **Know what's ready. Know when to file.**
 
@@ -87,7 +87,7 @@ On the sample month (Sunrise Foods Pvt Ltd, October 2026), it finds:
 flowchart LR
   U["👤 Accountant's browser"] -- "purchase register + GSTR-2B<br/>(.xlsx · .csv · portal .json)" --> G
 
-  subgraph S["FileSignal Ready server · Node.js + Express"]
+  subgraph S["File Ready server · Node.js + Express"]
     direction LR
     G["🛡️ Security layer<br/>CSP · rate limit · size/type caps<br/>optional access key"] --> R["📥 readers.js<br/>find header row · parse Excel/CSV/JSON<br/>never run formulas"]
     R --> E["⚙️ engine.js · rules only"]
@@ -274,7 +274,7 @@ docker build -t filesignal . && docker run -p 3000:3000 filesignal
 - [x] GSTR-2B reconciliation with three-pass matching
 - [x] TDS under the Income-tax Act 2025
 - [x] Excel workpaper and supplier emails
-- [x] [FileSignal Watch](https://github.com/punar4/filesignal-watch): portal-downtime alerts, with quiet hours for the nightly GST maintenance window
+- [x] [Portal Watch (part of FileSignal)](https://github.com/punar4/filesignal-watch): portal-downtime alerts, with quiet hours for the nightly GST maintenance window
 - [ ] Credit/debit notes and amendments (CDNR, B2BA) in the matcher
 - [ ] Pull purchase data straight from Zoho Books
 - [ ] Multi-client desk view: every client's ITC on hold and next deadline on one screen
