@@ -7,8 +7,8 @@
 Pre-filing GST and TDS checks for SME finance teams and virtual-CFO desks.
 Upload a purchase register and GSTR-2B and get the ITC on hold, the TDS that was missed, a ranked fix list and an Excel workpaper, in seconds.
 
-[![Live demo](https://img.shields.io/badge/demo-filesignal.onrender.com-111?style=for-the-badge)](https://filesignal.onrender.com)
-[![Watch](https://img.shields.io/badge/companion-FileSignal%20Watch-1f7a4d?style=for-the-badge)](https://filesignal-watch.onrender.com)
+[![Live demo](https://img.shields.io/badge/demo-filesignal.punar4.workers.dev-111?style=for-the-badge)](https://filesignal.punar4.workers.dev)
+[![Watch](https://img.shields.io/badge/companion-Portal%20Watch-1f7a4d?style=for-the-badge)](https://filesignal-watch.punar4.workers.dev)
 
 ![Node](https://img.shields.io/badge/node-%3E%3D22-339933?logo=node.js&logoColor=white)
 ![Tests](https://img.shields.io/badge/tests-15%20passing-brightgreen)
@@ -69,7 +69,7 @@ For a desk with 50+ clients, that's days of spreadsheet matching squeezed betwee
 
 ## Demo
 
-**Live:** https://filesignal.onrender.com. It opens with a fictional sample company already loaded.
+**Live:** https://filesignal.punar4.workers.dev. It opens with a fictional sample company already loaded.
 
 On the sample month (Sunrise Foods Pvt Ltd, October 2026), it finds:
 
